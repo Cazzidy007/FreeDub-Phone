@@ -1,0 +1,87 @@
+# FreeDub
+
+**Translate and dub any video for free, even if all you have is a phone.**
+
+FreeDub listens to a video, writes down what's said, translates it, reads it out in a new voice, keeps the background music, puts subtitles on, and gives you the finished video. It runs on Google Colab's free computers, so a cheap phone and a Google account are enough. No payment and no API keys needed.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Cazzidy007/FreeDub/blob/main/notebooks/FreeDub.ipynb)
+
+I started making videos with nothing but a phone and a lot of hunger to create. This is the tool I wish I'd had back then. Free, open source, yours to use and change.
+
+## Use it on your phone (3 taps)
+
+1. Tap **Open in Colab** above and sign in with your Google account.
+2. In the top menu: **Runtime → Change runtime type → T4 GPU → Save** (free, about 10x faster).
+3. Tap ▶ on **Step ①** and wait for ✅ (about 2 minutes).
+4. In **Step ③** pick the languages, tap ▶ and choose your video. Wait, and the finished video downloads to your phone.
+
+That's it. **Step ②** is optional: better translation with a free key, names that always stay the same, and family-friendly mode.
+
+**Good to know**
+
+- A 25 minute video takes roughly 10 to 20 minutes with the GPU on.
+- You upload the video and download the result, so a 25 minute video uses about 150 MB of data at 720p.
+- Keep the tab open while it works. If the download doesn't start, run **Step ④**.
+- Big videos upload more reliably through Google Drive: put the file in Drive and type its path in Step ③.
+- Free Colab has limits. The GPU isn't always available and idle sessions close after a while. If it stops, run Step ① again; finished work is kept.
+
+## What it does
+
+| Step | Free default (no key) | Optional upgrades (your own key) |
+|---|---|---|
+| Speech to text | Whisper, running on Colab's free GPU | Groq (free key), ElevenLabs, Deepgram, OpenAI, any OpenAI-compatible API |
+| Translation | Google Translate | **Gemini (free key, best)**, Groq (free key), DeepSeek, OpenAI, OpenRouter, DeepL, any OpenAI-compatible API, a local Ollama |
+| Voice | Microsoft Edge voices, 25+ languages | Google Chirp 3 HD, ElevenLabs, OpenAI, any OpenAI-compatible API |
+| Background | Original voices removed, music and sound effects kept (Demucs) | |
+| Video | Subtitles burned in, optional 720p, optional speed-up | |
+
+**Languages:** English, Chinese, Japanese, Korean, Spanish, Portuguese, Hindi, Bengali, Urdu, Tamil, Telugu, Marathi, Nepali, Indonesian, Malay, Filipino, Vietnamese, Thai, Arabic, Turkish, Russian, French, German, Italian, Swahili. Any of them to any other.
+
+**When the new voice runs longer than the original line** (it often does), you choose:
+
+- **Slow the video a little** (default): the voice stays natural, and just that moment of the video plays slower. Every line starts exactly with its scene.
+- **Speed up the voice**: the video keeps its exact length.
+
+### Free keys worth getting
+
+- **Gemini** (much more natural translation, follows your names, family-friendly mode): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+- **Groq** (very fast speech to text and translation): [console.groq.com/keys](https://console.groq.com/keys)
+
+In Colab, put keys in **🔑 Secrets** in the left bar (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `DEEPL_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`) instead of typing them into the form. Keys typed into the form are saved inside your copy of the notebook.
+
+## Use it on a computer
+
+Needs Python 3.9+ and [ffmpeg](https://ffmpeg.org/download.html).
+
+```bash
+git clone https://github.com/Cazzidy007/FreeDub
+cd FreeDub
+pip install -r requirements.txt
+
+# Chinese video to English, all free
+python -m freedub story.mp4 --to English
+
+# better translation with a free Gemini key, fixed names, family-friendly, 10% faster
+export GEMINI_API_KEY=your_key
+python -m freedub story.mp4 --from Chinese --to English --translator gemini \
+    --glossary "Lin Xiaoxi=Lucy; 小泉=Jack" --clean --speed 1.1
+
+# you already have translated subtitles: just voice them
+python -m freedub story.mp4 --srt story_en.srt --to English --voice en-US-AndrewMultilingualNeural
+```
+
+`python -m freedub --help` lists everything: other providers (`--asr groq`, `--translator deepseek`, `--voice-provider elevenlabs`), custom endpoints (`--tr-url`, `--tr-model`), subtitles only (`--make subs`), just the .srt (`--make srt`), 720p (`--height 720`) and more.
+
+Everything slow or paid is cached in `name_work` next to the output, so running the same video again only redoes what changed.
+
+## Please use it fairly
+
+Only dub videos you have the rights to use: your own, licensed, or with the creator's permission. FreeDub has no voice cloning on purpose; it uses stock voices.
+
+## Thanks
+
+Built on [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [edge-tts](https://github.com/rany2/edge-tts), [Demucs](https://github.com/facebookresearch/demucs) and [ffmpeg](https://ffmpeg.org).
+
+## License
+
+MIT. Free to use, change and share.

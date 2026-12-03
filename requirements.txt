@@ -1,0 +1,7 @@
+# core (needed)
+requests
+edge-tts>=7.0.0
+# free speech to text on your own computer (optional if you use Groq or another API)
+faster-whisper>=1.1.0
+# keep the background music (optional, big download, best with an NVIDIA GPU)
+# demucs==4.0.1

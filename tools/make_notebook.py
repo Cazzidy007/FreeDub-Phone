@@ -38,7 +38,15 @@ def _sh(cmd):
         raise SystemExit("Setup hit a problem. Run this step again; if it keeps failing, restart: Runtime → Restart session.")
 
 print("1/3 getting FreeDub...")
-if os.path.isdir(os.path.join(HOME, ".git")):
+import glob, zipfile
+_zips = sorted(glob.glob(os.path.join(os.path.dirname(HOME), "FreeDub*.zip")))
+if _zips:                                   # a FreeDub zip uploaded in the Files panel wins (for testing)
+    import shutil as _shutil
+    _shutil.rmtree(HOME, ignore_errors=True)
+    with zipfile.ZipFile(_zips[-1]) as _z:
+        _z.extractall(os.path.dirname(HOME))
+    print("   using", os.path.basename(_zips[-1]))
+elif os.path.isdir(os.path.join(HOME, ".git")):
     _sh(f"git -C {HOME} pull -q")
 else:
     _sh(f"git clone -q --depth 1 {REPO} {HOME}")

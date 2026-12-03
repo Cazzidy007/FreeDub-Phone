@@ -4,6 +4,23 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from freedub.languages import SOURCE_LANGS, TARGET_LANGS
 
 REPO = "https://github.com/Cazzidy007/FreeDub"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _embedded():
+    """The freedub package zipped and base64-encoded, so the notebook still works if GitHub
+    can't be reached (or before the repo exists)."""
+    import base64, io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(os.listdir(os.path.join(ROOT, "freedub"))):
+            if f.endswith(".py"):
+                z.write(os.path.join(ROOT, "freedub", f), f"FreeDub/freedub/{f}")
+        z.write(os.path.join(ROOT, "requirements-colab.txt"), "FreeDub/requirements-colab.txt")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+EMBED = _embedded()
 LANG_SRC = json.dumps(SOURCE_LANGS, ensure_ascii=False)
 LANG_TGT = json.dumps(TARGET_LANGS, ensure_ascii=False)
 
@@ -28,6 +45,7 @@ Made by **Cazzidy007**. Free and open source: """ + REPO
 
 SETUP = '''#@title ① Set up (tap ▶ once, about 2 minutes) { display-mode: "form" }
 import os, subprocess, sys
+_EMBED = "''' + EMBED + '''"
 REPO = "''' + REPO + '''"
 HOME = "/content/FreeDub" if os.path.isdir("/content") else os.path.abspath("FreeDub")
 
@@ -38,18 +56,28 @@ def _sh(cmd):
         raise SystemExit("Setup hit a problem. Run this step again; if it keeps failing, restart: Runtime → Restart session.")
 
 print("1/3 getting FreeDub...")
-import glob, zipfile
-_zips = sorted(glob.glob(os.path.join(os.path.dirname(HOME), "FreeDub*.zip")))
-if _zips:                                   # a FreeDub zip uploaded in the Files panel wins (for testing)
-    import shutil as _shutil
+import glob, zipfile, base64, io, shutil as _shutil
+_base = os.path.dirname(HOME)
+_zips = sorted(glob.glob(os.path.join(_base, "**", "FreeDub*.zip"), recursive=True))
+_src = None
+if _zips:                                   # a FreeDub zip uploaded in the Files panel (for testing)
     _shutil.rmtree(HOME, ignore_errors=True)
     with zipfile.ZipFile(_zips[-1]) as _z:
-        _z.extractall(os.path.dirname(HOME))
-    print("   using", os.path.basename(_zips[-1]))
-elif os.path.isdir(os.path.join(HOME, ".git")):
-    _sh(f"git -C {HOME} pull -q")
+        _z.extractall(_base)
+    _src = os.path.basename(_zips[-1])
+elif os.path.isdir(os.path.join(HOME, ".git")) and subprocess.run(f"git -C {HOME} pull -q", shell=True).returncode == 0:
+    _src = "GitHub (updated)"
 else:
-    _sh(f"git clone -q --depth 1 {REPO} {HOME}")
+    _shutil.rmtree(HOME, ignore_errors=True)
+    if subprocess.run(f"git clone -q --depth 1 {REPO} {HOME}", shell=True, capture_output=True,
+                      env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).returncode == 0:
+        _src = "GitHub"
+if _src is None:                            # no internet to GitHub: use the copy built into this notebook
+    _shutil.rmtree(HOME, ignore_errors=True)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(_EMBED))) as _z:
+        _z.extractall(_base)
+    _src = "the copy inside this notebook"
+print("   using", _src)
 if not os.environ.get("FREEDUB_SKIP_INSTALL"):
     print("2/3 installing speech, voice and music tools...")
     _sh(f"{sys.executable} -m pip install -q -r {HOME}/requirements-colab.txt")

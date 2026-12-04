@@ -1,4 +1,4 @@
-# FreeDub-Phone
+# FreeDub-Phone (FreeDub by Cazzidy007)
 
 **Translate and dub any video for free, even if all you have is a phone.**
 

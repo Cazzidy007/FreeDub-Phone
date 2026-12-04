@@ -24,7 +24,7 @@ EMBED = _embedded()
 LANG_SRC = json.dumps(SOURCE_LANGS, ensure_ascii=False)
 LANG_TGT = json.dumps(TARGET_LANGS, ensure_ascii=False)
 
-INTRO = """# 🎬 FreeDub: translate and dub any video, free, from your phone
+INTRO = """# 🎬 FreeDub by Cazzidy007: translate and dub any video, free, from your phone
 
 Turn a video in one language into a video in another: new voice, subtitles, background music kept. It runs on Google's free computers, so a cheap phone is enough. No payment, no API keys needed.
 

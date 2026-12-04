@@ -8,24 +8,34 @@ FreeDub listens to a video, writes down what's said, translates it, reads it out
 
 I started making videos with nothing but a phone and a lot of hunger to create. This is the tool I wish I'd had back then. Free, open source, yours to use and change.
 
-Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** is the full app with a proper window, more settings and several videos at once.
+Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** is the same tool as a Windows app. Both use the same steps and the same words, so whatever you learn on one works on the other.
 
-## Use it on your phone (3 taps)
+📖 **[The full tutorial](TUTORIAL.md)** walks through everything step by step, with my own settings for TikTok.
 
-1. Tap **Open in Colab** above and sign in with your Google account.
-2. In the top menu: **Runtime → Change runtime type → T4 GPU → Save** (free, about 10x faster).
-3. Tap ▶ on **Step ①** and wait for ✅ (about 2 minutes).
-4. In **Step ③** pick the languages, tap ▶ and choose your video. Wait, and the finished video downloads to your phone.
+## Use it on your phone
 
-That's it. **Step ②** is optional: better translation with a free key, names that always stay the same, and family-friendly mode.
+1. Tap **Open in Colab** above and sign in with your Google account. Tap **File → Save a copy in Drive** so your choices are remembered.
+2. Top menu: **Runtime → Change runtime type → T4 GPU → Save** (free, about 10x faster).
+3. Tap ▶ on **Step ①** and wait for **✅ Ready** (about a minute).
+4. In **Step ③** pick the languages and voice, tap ▶ and choose your videos. Each video gets a card with its progress, and the finished video downloads to your phone.
+
+**Step ②** (Services & keys) is optional: free Groq and Gemini keys make it faster and more natural.
+
+**What you get, same as the PC app**
+
+- **Hear it:** listen to the voice and see every voice for your language before you dub.
+- **Several videos at once:** pick them together, they're done one after another and download as one .zip.
+- **Your own subtitles:** pick a ready `.srt` with the same name as the video and FreeDub uses it.
+- **Check the translation first:** fix any line before the voice is made.
+- **Your logo** in the corner you choose, **family-friendly mode**, and **names** that always stay the same.
 
 **Good to know**
 
 - A 25 minute video takes roughly 10 to 20 minutes with the GPU on.
-- You upload the video and download the result, so a 25 minute video uses about 150 MB of data at 720p.
+- You upload the video and download the result, so a 25 minute video uses about 150 MB of data each way at 720p.
 - Keep the tab open while it works. If the download doesn't start, run **Step ④**.
-- Big videos upload more reliably through Google Drive: put the file in Drive and type its path in Step ③.
-- Free Colab has limits. The GPU isn't always available and idle sessions close after a while. If it stops, run Step ① again; finished work is kept.
+- Big videos upload more reliably through Google Drive: put the file (or a whole folder) in Drive and type its path in Step ③.
+- Free Colab has limits. The GPU isn't always available and idle sessions close after a while. If it stops, run Step ① again.
 
 ## What it does
 
@@ -49,9 +59,9 @@ That's it. **Step ②** is optional: better translation with a free key, names t
 - **Gemini** (much more natural translation, follows your names, family-friendly mode): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
 - **Groq** (very fast speech to text and translation): [console.groq.com/keys](https://console.groq.com/keys)
 
-Step ② also has a **model** box for speech to text and for translation. Leave it on **auto** for the best free default, or pick or type another (for example `whisper-large-v3-turbo` on Groq, or a model ending in `:free` on OpenRouter). If you pick a model that belongs to a different service, FreeDub says so and uses the default.
+Step ② also has a **model** box for speech to text and for translation. Leave it on **Automatic** for the best free default, or pick or type another (for example `whisper-large-v3-turbo` on Groq, or a model ending in `:free` on OpenRouter). If you pick a model that belongs to a different service, FreeDub says so and uses the default.
 
-In Colab, put keys in **🔑 Secrets** in the left bar (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `DEEPL_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`) instead of typing them into the form. Keys typed into the form are saved inside your copy of the notebook.
+In Colab, put keys in **🔑 Secrets** in the left bar with **Notebook access** on (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `DEEPL_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`) instead of typing them into the form. Keys typed into the form are saved inside your copy of the notebook.
 
 ## Use it on a computer
 

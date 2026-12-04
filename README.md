@@ -14,12 +14,13 @@ Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** i
 
 ## Use it on your phone
 
-1. Tap **Open in Colab** above and sign in with your Google account. Tap **File → Save a copy in Drive** so your choices are remembered.
+1. Tap **Open in Colab** above and sign in with your Google account. Tap **File → Save a copy in Drive**.
 2. Top menu: **Runtime → Change runtime type → T4 GPU → Save** (free, about 10x faster).
 3. Tap ▶ on **Step ①** and wait for **✅ Ready** (about a minute).
-4. In **Step ③** pick the languages and voice, tap ▶ and choose your videos. Each video gets a card with its progress, and the finished video downloads to your phone.
+4. Tap ▶ on **Step ②** to open the **FreeDub panel**: the same settings as the PC app, with buttons, lists and sliders. Pick your languages and voice, and tap **▶ Hear it**.
+5. Tap ▶ on **Step ③ Start** and choose your videos. Each video gets a card with its progress, and the finished video downloads to your phone.
 
-**Step ②** (Services & keys) is optional: free Groq and Gemini keys make it faster and more natural.
+Free Groq and Gemini keys (optional) go in the panel's **🔑 Services & keys**, or in Colab's 🔑 Secrets.
 
 **What you get, same as the PC app**
 
@@ -35,8 +36,8 @@ Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** i
 - A 25 minute video takes roughly 10 to 20 minutes with the GPU on.
 - You upload the video and download the result, so a 25 minute video uses about 150 MB of data each way at 720p.
 - Keep the tab open while it works. If the download doesn't start, run **Step ④**.
-- Big videos upload more reliably through Google Drive: put the file (or a whole folder) in Drive and type its path in Step ③.
-- Free Colab has limits. The GPU isn't always available and idle sessions close after a while. If it stops, run Step ① again.
+- Big videos upload more reliably through Google Drive: put the file (or a whole folder) in Drive and type its path in the panel.
+- Free Colab has limits. The GPU isn't always available and idle sessions close after a while. If it stops, run Steps ① and ② again (tick **remember_my_settings** to keep your settings in Drive).
 
 ## What it does
 
@@ -60,7 +61,7 @@ Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** i
 - **Gemini** (much more natural translation, follows your names, family-friendly mode): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
 - **Groq** (very fast speech to text and translation): [console.groq.com/keys](https://console.groq.com/keys)
 
-Step ② also has a **model** box for speech to text and for translation. Leave it on **Automatic** for the best free default, or pick or type another (for example `whisper-large-v3-turbo` on Groq, or a model ending in `:free` on OpenRouter). If you pick a model that belongs to a different service, FreeDub says so and uses the default.
+**🔑 Services & keys** also has a **model** box for speech to text and for translation. Leave it on **Automatic** for the best free default, or pick or type another (for example `whisper-large-v3-turbo` on Groq, or a model ending in `:free` on OpenRouter). If you pick a model that belongs to a different service, FreeDub says so and uses the default.
 
 In Colab, put keys in **🔑 Secrets** in the left bar with **Notebook access** on (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `DEEPL_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`) instead of typing them into the form. Keys typed into the form are saved inside your copy of the notebook.
 

@@ -297,7 +297,7 @@ _KLOCK = threading.Lock()
 
 def colab_voice_id(lang, gender, typed=""):
     """'kokoro:am_michael' or 'gtts:id'."""
-    t = (typed or "").strip().lower()
+    t = (typed or "").strip().lower().split(" (")[0]
     if t.startswith(("kokoro:", "gtts:")):
         return t
     if lang in KOKORO and t and t not in ("automatic", "auto", "default"):

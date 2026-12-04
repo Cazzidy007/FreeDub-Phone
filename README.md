@@ -8,7 +8,7 @@ FreeDub listens to a video, writes down what's said, translates it, reads it out
 
 I started making videos with nothing but a phone and a lot of hunger to create. This is the tool I wish I'd had back then. Free, open source, yours to use and change.
 
-Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** is the full app with a proper window, more settings and every video at once.
+Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** is the full app with a proper window, more settings and several videos at once.
 
 ## Use it on your phone (3 taps)
 

@@ -132,7 +132,7 @@ def encoders(ffmpeg, kbps):
     return out or [["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]]
 
 
-def _progress_run(cmd, total, log, cwd=None):
+def _progress_run(cmd, total, log, cwd=None, cancel=None):
     cmd = cmd[:1] + ["-progress", "pipe:1", "-nostats"] + cmd[1:]
     kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
     pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
@@ -140,6 +140,16 @@ def _progress_run(cmd, total, log, cwd=None):
     err = []
     t = threading.Thread(target=lambda: err.extend(pr.stderr), daemon=True)
     t.start()
+    if cancel is not None:                             # Stop pressed: end ffmpeg right away
+        def watch():
+            while pr.poll() is None:
+                if cancel.wait(0.3):
+                    try:
+                        pr.kill()
+                    except OSError:
+                        pass
+                    return
+        threading.Thread(target=watch, daemon=True).start()
     last = -10.0
     for line in pr.stdout:
         if line.startswith("out_time_ms=") and total:
@@ -147,7 +157,7 @@ def _progress_run(cmd, total, log, cwd=None):
                 done = int(line.split("=")[1]) / 1e6
             except ValueError:
                 continue
-            if done - last > 10:
+            if done - last > 5:
                 last = done
                 log(f"building the video {int(100 * min(1.0, done / total))}%", progress=min(1.0, done / total))
     pr.wait()
@@ -155,26 +165,32 @@ def _progress_run(cmd, total, log, cwd=None):
     return pr.returncode, "".join(err)
 
 
+LOGO_POS = {"top right": "W-w-{m}:{m}", "top left": "{m}:{m}",
+            "bottom right": "W-w-{m}:H-h-{m}", "bottom left": "{m}:H-h-{m}"}
+
+
 def mux(ffmpeg, video, voice_wav, out, total, background=None, bg_volume=0.25, burn=None,
-        retime=None, speed=1.0, height=None, log=log_nothing):
+        retime=None, speed=1.0, height=None, logo=None, log=log_nothing, cancel=None):
     """Build the finished video.
     total: length of the voice track (the video's length after any slowing).
     background: music/original audio played under the voice (looped to the end, faded out).
     burn: (srt_path, ass_style) to draw subtitles onto the picture.
     retime: ([(start, length, factor)], fps) parts of the video to slow down.
     speed: play the whole finished video this much faster (e.g. 1.1).
-    height: shrink the picture to this height (e.g. 720) for a smaller file."""
+    height: shrink the picture to this height (e.g. 720) for a smaller file.
+    logo: (image_path, position, width as a fraction of the video width, opacity) - your own logo."""
+    video, voice_wav, out = (os.path.abspath(x) for x in (video, voice_wav, out))
     terms = retime[0] if retime else []
     fast = speed > 1.001
-    _, src_h, fps = video_info(ffmpeg, video)
+    src_w, src_h, fps = video_info(ffmpeg, video)
     if retime:
         fps = retime[1] or fps
-    script = os.path.join(os.path.dirname(os.path.abspath(voice_wav)), "filters.txt")
+    script = os.path.join(os.path.dirname(voice_wav), "filters.txt")
 
     fc = "[1:a]aresample=48000,aformat=channel_layouts=stereo[v]"
     inputs = ["-i", video, "-i", voice_wav]
     if background:
-        inputs += ["-stream_loop", "-1", "-i", background]
+        inputs += ["-stream_loop", "-1", "-i", os.path.abspath(background)]
         fade = f",afade=t=out:st={max(0.0, total - 3):.2f}:d=3" if total > 6 else ""
         fc += (f";[2:a]aresample=48000,aformat=channel_layouts=stereo,volume={bg_volume:.3f}{fade}[m]"
                ";[v][m]amix=inputs=2:duration=first:normalize=0[mx]")
@@ -183,25 +199,40 @@ def mux(ffmpeg, video, voice_wav, out, total, background=None, bg_volume=0.25, b
         last = "[v]"
     fc += f";{last}" + (f"atempo={speed:.4f}" if fast else "anull") + "[a]"
 
-    steps = []
+    pre, post = [], []
     if terms:
         # new time = old time + the extra from every slowed part, applied from the end
         # backwards in steps of 8 (newer ffmpeg refuses one very long formula)
         parts = sorted(terms)
         for k in range(len(parts) - (len(parts) - 1) % 8 - 1, -1, -8):
             expr = "T" + "".join(f"+{r - 1:.5f}*clip(T-{a:.4f},0,{ln:.4f})" for a, ln, r in parts[k:k + 8])
-            steps.append(f"setpts='({expr})/TB'")
-        steps.append(f"fps={fps:g}")
+            pre.append(f"setpts='({expr})/TB'")
+        pre.append(f"fps={fps:g}")
     if height and src_h and src_h > height:
-        steps.append(f"scale=-2:{int(height)}")
+        pre.append(f"scale=-2:{int(height)}")
     if burn:
-        steps.append(f"subtitles={os.path.basename(burn[0])}:force_style='{burn[1]}'")
+        post.append(f"subtitles={os.path.basename(burn[0])}:force_style='{burn[1]}'")
     if fast:                                           # last, so the subtitles stay with their lines
-        steps.append(f"setpts=PTS/{speed:.4f}")
-        steps.append(f"fps={fps:g}")
+        post.append(f"setpts=PTS/{speed:.4f}")
+        post.append(f"fps={fps:g}")
+
     vmap = "0:v:0"
-    if steps:
-        fc += ";[0:v:0]" + ",".join(steps) + "[vo]"
+    if logo and logo[0] and os.path.isfile(logo[0]):
+        path, pos, frac, alpha = logo
+        k = inputs.count("-i")                         # input number of the logo
+        inputs += ["-loop", "1", "-i", os.path.abspath(path)]
+        where = LOGO_POS.get(pos, LOGO_POS["top right"]).format(m="(main_w*0.025)")
+        out_w = src_w or 1280
+        if height and src_h and src_h > height:
+            out_w = int(round(src_w * height / src_h / 2) * 2)
+        lw = max(16, int(out_w * float(frac)) // 2 * 2)
+        fc += (f";[0:v:0]{','.join(pre) or 'null'}[base]"
+               f";[{k}:v]scale={lw}:-1,format=rgba,colorchannelmixer=aa={float(alpha):.2f}[lg]"
+               f";[base][lg]overlay={where}:shortest=1[ov]"
+               f";[ov]{','.join(post) or 'null'}[vo]")
+        vmap = "[vo]"
+    elif pre or post:
+        fc += ";[0:v:0]" + ",".join(pre + post) + "[vo]"
         vmap = "[vo]"
 
     cwd = os.path.dirname(os.path.abspath(burn[0])) if burn else None
@@ -210,14 +241,18 @@ def mux(ffmpeg, video, voice_wav, out, total, background=None, bg_volume=0.25, b
     with open(script, "w", encoding="utf-8") as f:
         f.write(fc)
     err = ""
-    for venc in (encoders(ffmpeg, kbps) if steps else [["-c:v", "copy"]]):
+    for venc in (encoders(ffmpeg, kbps) if vmap != "0:v:0" else [["-c:v", "copy"]]):
         for how in (["-/filter_complex", script], ["-filter_complex_script", script], ["-filter_complex", fc]):
+            if cancel is not None and cancel.is_set():
+                return None
             cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", *inputs, *how,
                    "-map", vmap, "-map", "[a]", *venc, "-c:a", "aac", "-b:a", "160k",
                    "-movflags", "+faststart", "-shortest", out]
-            rc, err = _progress_run(cmd, out_total, log, cwd=cwd)
+            rc, err = _progress_run(cmd, out_total, log, cwd=cwd, cancel=cancel)
             if rc == 0:
                 return out
+            if cancel is not None and cancel.is_set():
+                return None
             if "Unrecognized option" in err or "Option not found" in err or "Error parsing" in err:
                 continue                               # this ffmpeg wants the filter another way
             break                                      # a real failure: try the next encoder

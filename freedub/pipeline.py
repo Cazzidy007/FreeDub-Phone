@@ -15,6 +15,9 @@ from .languages import LANGS, default_edge_voice, name_of_code, speech_code, tra
 from .util import (CJK, clean_text, find_ffmpeg, log_nothing, media_seconds, parse_srt, run,
                    video_info, write_srt)
 
+ENCODES_AT_ONCE = 2                    # finished videos built at the same time when running several
+ENCODE_GATE = threading.BoundedSemaphore(ENCODES_AT_ONCE)
+
 DEFAULTS = {
     "source_lang": "Auto-detect",      # language spoken in the video
     "target_lang": "English",          # language to dub / subtitle into
@@ -34,6 +37,8 @@ DEFAULTS = {
     "srt": None,                       # ready translated subtitles: skips speech to text and translation
     "source_srt": None,                # ready original-language subtitles: skips speech to text
     "music_on_cpu": False,             # keep music even without a GPU (slow)
+    "logo": None,                      # your own logo: {"path", "position": "top right", "size": 0.12, "opacity": 0.9}
+    "review": None,                    # optional function(lines, source_texts) -> edited lines, or None to stop
     "workers": 4,
     "out_dir": None,
     "ffmpeg": None,
@@ -81,6 +86,7 @@ def dub(video_path, opts=None, log=log_nothing, cancel=None):
         if not lines:
             raise RuntimeError("No lines found in the subtitle file.")
         lines = sync.group_lines(lines, max_chars=260)
+        src_texts = None
     else:
         src_name = o["source_lang"]
         if o["source_srt"]:
@@ -125,6 +131,23 @@ def dub(video_path, opts=None, log=log_nothing, cancel=None):
             if texts is None:
                 return None
         lines = [(s, e, x) for (s, e, _), x in zip(segs, texts) if x]
+        src_texts = [x for (_, _, x), y in zip(segs, texts) if y]
+    if callable(o.get("review")):                      # let the person check the translation first
+        saved = os.path.join(work, "reviewed.json")
+        if os.path.isfile(saved):
+            try:
+                old = [tuple(x) for x in json.load(open(saved, encoding="utf-8"))]
+                if [x[:2] for x in old] == [x[:2] for x in lines]:
+                    lines = old
+            except Exception:                          # noqa: BLE001
+                pass
+        log("waiting for you to check the translation")
+        edited = o["review"](lines, src_texts)
+        if edited is None:
+            return None
+        lines = [(s, e, clean_text(t)) for s, e, t in edited if t.strip()]
+        with open(saved, "w", encoding="utf-8") as f:
+            json.dump(lines, f, ensure_ascii=False)
     write_srt(out_srt, lines)
     stats["lines"] = len(lines)
     log(f"subtitles ready: {len(lines)} lines")
@@ -182,10 +205,24 @@ def dub(video_path, opts=None, log=log_nothing, cancel=None):
         bp = os.path.join(work, "burn.srt")
         sync.subtitle_track(lines, st["placed"], bp)
         burn = (bp, style)
-    log("building the final video")
     retime = (st["terms"], video_info(ff, video_path)[2]) if st["terms"] else None
-    video.mux(ff, video_path, wav, out_mp4, st["new_total"], background=bg, bg_volume=vol or 0.0,
-              burn=burn, retime=retime, speed=float(o["speed"] or 1.0), height=o["height"], log=log)
+    lg = o.get("logo") or {}
+    logo = ((lg.get("path"), lg.get("position", "top right"), lg.get("size", 0.12), lg.get("opacity", 0.9))
+            if lg.get("path") else None)
+    if not ENCODE_GATE.acquire(blocking=False):
+        log("voice ready, waiting for a free slot to build the video")
+        while not ENCODE_GATE.acquire(timeout=0.5):
+            if cancel.is_set():
+                return None
+    try:
+        log("building the final video")
+        done = video.mux(ff, video_path, wav, out_mp4, st["new_total"], background=bg, bg_volume=vol or 0.0,
+                         burn=burn, retime=retime, speed=float(o["speed"] or 1.0), height=o["height"],
+                         logo=logo, log=log, cancel=cancel)
+    finally:
+        ENCODE_GATE.release()
+    if done is None:
+        return None
     got = media_seconds(ff, out_mp4)
     stats["length_out"] = got
     write_srt(os.path.join(out_dir, f"{stem}_{LANGS[tgt][0]}_timed.srt"),

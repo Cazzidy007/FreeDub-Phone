@@ -86,6 +86,15 @@ def _preload_cuda_libs():
     import glob
     import site
     roots = site.getsitepackages() + [site.getusersitepackages()]
+    if os.name == "nt":                                # Windows: DLLs live in nvidia/*/bin
+        for root in roots:
+            for d in glob.glob(os.path.join(root, "nvidia", "*", "bin")):
+                try:
+                    os.add_dll_directory(d)
+                    os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+                except (OSError, AttributeError):
+                    pass
+        return
     for root in roots:
         for pat in ("nvidia/cublas/lib/libcublas*.so*", "nvidia/cudnn/lib/libcudnn*.so*"):
             for f in sorted(glob.glob(os.path.join(root, pat))):
@@ -95,15 +104,24 @@ def _preload_cuda_libs():
                     pass
 
 
-def _whisper_worker(audio, lang, model, device, out_json):
+def _whisper_worker(audio, lang, model, device, out_json, ffmpeg="ffmpeg"):
     """Runs in its own process, so a crash in the GPU libraries can't take down the caller.
-    Prints 'P <fraction>' progress lines and writes words + language to out_json."""
+    Prints 'P <fraction>' progress lines and writes words + language to out_json.
+    The audio is decoded with ffmpeg here (not faster-whisper's own decoder, which breaks
+    whenever its PyAV library changes)."""
     import json
+    import subprocess
+    import numpy as np
     if device == "cuda":
         _preload_cuda_libs()
+    r = subprocess.run([ffmpeg, "-v", "error", "-i", audio, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                       capture_output=True, creationflags=0x08000000 if os.name == "nt" else 0)
+    if r.returncode != 0 or not r.stdout:
+        raise RuntimeError("couldn't read the audio: " + r.stderr.decode("utf-8", "replace")[-300:])
+    pcm = np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768.0
     from faster_whisper import WhisperModel
     m = WhisperModel(model, device=device, compute_type="float16" if device == "cuda" else "int8")
-    segments, info = m.transcribe(audio, language=lang or None, word_timestamps=True,
+    segments, info = m.transcribe(pcm, language=lang or None, word_timestamps=True,
                                   vad_filter=True, beam_size=5)
     words, total = [], max(1.0, float(info.duration or 1))
     for seg in segments:                               # the work happens while reading these
@@ -117,7 +135,7 @@ def _whisper_worker(audio, lang, model, device, out_json):
         json.dump({"words": words, "language": info.language}, f, ensure_ascii=False)
 
 
-def whisper_local(audio, lang=None, model=None, log=log_nothing, **_):
+def whisper_local(audio, lang=None, model=None, log=log_nothing, ffmpeg="ffmpeg", **_):
     import json
     import subprocess
     import sys
@@ -133,12 +151,16 @@ def whisper_local(audio, lang=None, model=None, log=log_nothing, **_):
     out_json = os.path.splitext(audio)[0] + "_whisper.json"
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+    on_colab = os.path.isdir("/content") and "COLAB_RELEASE_TAG" in os.environ
+    cpu_tip = "turn on the T4 GPU for speed" if on_colab else "a free Groq key is much faster"
+
     def run_on(device, name):
-        log(f"loading Whisper {name} on {'GPU' if device == 'cuda' else 'CPU (slower; turn on the T4 GPU for speed)'}")
+        log(f"loading Whisper {name} on {'GPU' if device == 'cuda' else f'CPU (slower; {cpu_tip})'}")
         code = ("import sys; sys.path.insert(0, sys.argv[1]); from freedub.asr import _whisper_worker; "
                 "_whisper_worker(*sys.argv[2:])")
-        pr = subprocess.Popen([sys.executable, "-c", code, root, audio, lang or "", name, device, out_json],
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+        pr = subprocess.Popen([sys.executable, "-c", code, root, audio, lang or "", name, device, out_json, ffmpeg],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                              creationflags=0x08000000 if os.name == "nt" else 0)
         last = -1.0
         for line in pr.stdout:
             if line.startswith("P "):
@@ -152,7 +174,8 @@ def whisper_local(audio, lang=None, model=None, log=log_nothing, **_):
         err = pr.stderr.read()
         pr.wait()
         if pr.returncode != 0 or not os.path.isfile(out_json):
-            raise RuntimeError((err or "Whisper stopped")[-300:])
+            lines = [x.strip() for x in (err or "").splitlines() if x.strip()]
+            raise RuntimeError("Whisper on this PC failed: " + (lines[-1] if lines else "it stopped"))
         j = json.load(open(out_json, encoding="utf-8"))
         return j["words"], j.get("language")
 
@@ -273,7 +296,7 @@ def transcribe(audio, provider="whisper", lang=None, key=None, model=None, base_
     fn = PROVIDERS.get(provider)
     if fn is None:
         raise Fatal(f"Unknown speech-to-text provider: {provider}")
-    kw = dict(lang=lang, key=key, model=model, log=log)
+    kw = dict(lang=lang, key=key, model=model, log=log, ffmpeg=ffmpeg)
     if provider == "custom":
         kw["base_url"] = base_url
     if provider in ("groq", "openai", "custom") and os.path.getsize(audio) > API_LIMIT:

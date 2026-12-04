@@ -21,13 +21,26 @@ def log_nothing(msg, progress=None):
 
 
 def find_ffmpeg():
+    """ffmpeg next to the app, on the PATH, or where winget / the usual installs put it."""
+    import glob
     here = os.path.dirname(os.path.abspath(__file__))
     for name in ("ffmpeg.exe", "ffmpeg"):
-        for d in (here, os.path.dirname(here)):
+        for d in (here, os.path.dirname(here), os.path.join(os.path.dirname(here), "ffmpeg", "bin")):
             p = os.path.join(d, name)
             if os.path.isfile(p):
                 return p
-    return shutil.which("ffmpeg") or ""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    if os.name == "nt":
+        la = os.environ.get("LOCALAPPDATA", "")
+        spots = [os.path.join(la, "Microsoft", "WinGet", "Links", "ffmpeg.exe"),
+                 r"C:\ffmpeg\bin\ffmpeg.exe", r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"]
+        spots += glob.glob(os.path.join(la, "Microsoft", "WinGet", "Packages", "*FFmpeg*", "*", "bin", "ffmpeg.exe"))
+        for p in spots:
+            if os.path.isfile(p):
+                return p
+    return ""
 
 
 def run(cmd, **kw):

@@ -23,9 +23,9 @@ from .util import CJK, Fatal, clean_text, http_error, log_nothing, with_retries
 
 OPENAI_PRESETS = {
     "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
-    "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
-    "deepseek": ("https://api.deepseek.com", "deepseek-chat"),
-    "openrouter": ("https://openrouter.ai/api/v1", "deepseek/deepseek-chat"),
+    "openai": ("https://api.openai.com/v1", "gpt-5.6-luna"),
+    "deepseek": ("https://api.deepseek.com", "deepseek-v4-flash"),
+    "openrouter": ("https://openrouter.ai/api/v1", "deepseek/deepseek-v4-flash:free"),
     "custom": (None, None),
 }
 
@@ -173,16 +173,20 @@ def chat(prompt, key, model=None, base_url=None, service="AI translator", **_):
         raise Fatal(f"{service} needs an API key.")
     if not base_url or not model:
         raise Fatal(f"{service} needs a base URL and a model name.")
-    r = requests.post(base_url.rstrip("/") + "/chat/completions", timeout=300,
-                      headers={"Authorization": f"Bearer {key or 'none'}"},
-                      json={"model": model, "temperature": 0.3,
-                            "messages": [{"role": "system", "content": SYSTEM},
-                                         {"role": "user", "content": prompt}]})
+    body = {"model": model, "temperature": 0.3,
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+    url = base_url.rstrip("/") + "/chat/completions"
+    headers = {"Authorization": f"Bearer {key or 'none'}"}
+    r = requests.post(url, timeout=300, headers=headers, json=body)
+    if r.status_code == 400 and "temperature" in r.text:       # newer reasoning models only allow the default
+        body.pop("temperature")
+        r = requests.post(url, timeout=300, headers=headers, json=body)
     if r.status_code == 429:
         raise RuntimeError(f"{service} rate limit reached for the moment")
     if r.status_code != 200:
         http_error(service, r)
-    return r.json()["choices"][0]["message"]["content"]
+    text = r.json()["choices"][0]["message"].get("content") or ""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()    # some models show their thinking
 
 
 # ------------------------------------------------------------------- DeepL

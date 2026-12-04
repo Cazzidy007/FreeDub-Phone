@@ -104,14 +104,17 @@ family_friendly = False #@param {type:"boolean"}
 
 #@markdown ---
 #@markdown **Translator.** Google is free with no key. For more natural, story-like lines get a **free Gemini key** at aistudio.google.com/apikey and choose Gemini.
-translator = "Google (free, no key)" #@param ["Google (free, no key)", "Gemini (free key, best)", "Groq (free key)", "DeepSeek", "OpenAI", "OpenRouter", "DeepL", "Custom (OpenAI-compatible)"]
+translator = "Google (free, no key)" #@param ["Google (free, no key)", "Gemini (free key, best)", "Groq (free key)", "DeepSeek", "OpenAI", "OpenRouter (free models)", "DeepL", "Custom (OpenAI-compatible)"]
 translator_key = "" #@param {type:"string"}
-translator_model = "" #@param {type:"string"}
+#@markdown Model: leave on *auto* for the best free default, or pick or type one. Gemini: `gemini-3.8-flash`, `gemini-3.5-flash-lite`. Groq: `llama-3.3-70b-versatile`, `openai/gpt-oss-120b`, `moonshotai/kimi-k2-instruct-0905` (good with Chinese). OpenRouter free: `deepseek/deepseek-v4-flash:free`.
+translator_model = "auto" #@param ["auto", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct-0905", "qwen/qwen3-32b", "deepseek/deepseek-v4-flash:free", "deepseek-v4-flash"] {allow-input: true}
 translator_url = "" #@param {type:"string"}
 
 #@markdown **Speech to text.** Whisper runs here for free. Groq is also free (key at console.groq.com) and very fast.
 speech_to_text = "Whisper here (free, no key)" #@param ["Whisper here (free, no key)", "Groq (free key, fastest)", "ElevenLabs", "Deepgram", "OpenAI", "Custom (OpenAI-compatible)"]
 speech_key = "" #@param {type:"string"}
+#@markdown Model: *auto* is best. Whisper here: `large-v3-turbo` (GPU) or `small` (no GPU). Groq: `whisper-large-v3` (most accurate) or `whisper-large-v3-turbo` (faster). ElevenLabs: `scribe_v2`. Deepgram: `nova-3`.
+speech_model = "auto" #@param ["auto", "large-v3-turbo", "large-v3", "medium", "small", "whisper-large-v3", "whisper-large-v3-turbo", "scribe_v2", "nova-3", "nova-2"] {allow-input: true}
 speech_url = "" #@param {type:"string"}
 
 #@markdown **Voice engine.** Edge is free with no key. For others put the voice name or id in Step ③.
@@ -123,15 +126,18 @@ voice_url = "" #@param {type:"string"}
 #@markdown 🔒 **Safer for keys:** tap 🔑 *Secrets* in the left bar, add `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `DEEPL_API_KEY`, `DEEPSEEK_API_KEY` or `OPENROUTER_API_KEY`, switch on notebook access, and leave the key boxes here empty. Keys typed here are saved inside your copy of the notebook.
 
 _TR = {"Google (free, no key)": "google", "Gemini (free key, best)": "gemini", "Groq (free key)": "groq",
-       "DeepSeek": "deepseek", "OpenAI": "openai", "OpenRouter": "openrouter", "DeepL": "deepl",
+       "DeepSeek": "deepseek", "OpenAI": "openai", "OpenRouter (free models)": "openrouter", "DeepL": "deepl",
        "Custom (OpenAI-compatible)": "custom"}
 _SP = {"Whisper here (free, no key)": "whisper", "Groq (free key, fastest)": "groq", "ElevenLabs": "elevenlabs",
        "Deepgram": "deepgram", "OpenAI": "openai", "Custom (OpenAI-compatible)": "custom"}
 _VO = {"Edge (free, no key)": "edge", "Google Chirp 3 HD": "google", "ElevenLabs": "elevenlabs",
        "OpenAI": "openai", "Custom (OpenAI-compatible)": "custom"}
+def _model(m):
+    m = (m or "").strip()
+    return "" if m.lower() in ("", "auto", "automatic", "default") else m
 EXTRAS = {"names": names, "clean": family_friendly,
-          "translator": {"provider": _TR[translator], "key": translator_key.strip(), "model": translator_model.strip(), "base_url": translator_url.strip()},
-          "asr": {"provider": _SP[speech_to_text], "key": speech_key.strip(), "base_url": speech_url.strip()},
+          "translator": {"provider": _TR[translator], "key": translator_key.strip(), "model": _model(translator_model), "base_url": translator_url.strip()},
+          "asr": {"provider": _SP[speech_to_text], "key": speech_key.strip(), "model": _model(speech_model), "base_url": speech_url.strip()},
           "voice": {"provider": _VO[voice_engine], "key": voice_key.strip(), "model": voice_model.strip(), "base_url": voice_url.strip()}}
 if family_friendly and EXTRAS["translator"]["provider"] in ("google", "deepl"):
     print("Note: family-friendly only works with an AI translator (Gemini, Groq, DeepSeek, OpenAI, OpenRouter, Custom).")

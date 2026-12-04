@@ -7,10 +7,11 @@ Everything slow or paid is cached in <name>_work next to the output, so running 
 video again (after a crash, or with a different voice) only redoes what changed.
 """
 import json
+import re
 import os
 import threading
 
-from . import asr, sync, translate, tts, video
+from . import asr, models, sync, translate, tts, video
 from .languages import LANGS, default_edge_voice, name_of_code, speech_code, translate_code
 from .util import (CJK, clean_text, find_ffmpeg, log_nothing, media_seconds, parse_srt, run,
                    video_info, write_srt)
@@ -93,8 +94,12 @@ def dub(video_path, opts=None, log=log_nothing, cancel=None):
             segs = parse_srt(o["source_srt"])
             found = speech_code(src_name)
         else:
-            a = o["asr"]
-            cache = os.path.join(work, f"transcript_{a.get('provider')}_{speech_code(src_name) or 'auto'}.json")
+            a = dict(o["asr"])
+            a["model"], warn = models.fit("asr", a.get("provider", "whisper"), a.get("model"))
+            if warn:
+                log(warn)
+            tag = re.sub(r"[^A-Za-z0-9.-]+", "-", a.get("model") or "default")
+            cache = os.path.join(work, f"transcript_{a.get('provider')}_{tag}_{speech_code(src_name) or 'auto'}.json")
             if os.path.isfile(cache):
                 j = json.load(open(cache, encoding="utf-8"))
                 segs, found = [tuple(x) for x in j["segments"]], j.get("language")
@@ -103,7 +108,7 @@ def dub(video_path, opts=None, log=log_nothing, cancel=None):
                 if not os.path.isfile(audio):
                     log("pulling out the audio")
                     video.extract_audio(ff, video_path, audio)
-                log(f"turning speech into text ({a.get('provider')})")
+                log(f"turning speech into text ({a.get('provider')}{', ' + a['model'] if a.get('model') else ''})")
                 segs, found = asr.transcribe(audio, a.get("provider", "whisper"), speech_code(src_name),
                                              a.get("key"), a.get("model"), a.get("base_url"), ff, log)
                 if not segs:
@@ -121,8 +126,11 @@ def dub(video_path, opts=None, log=log_nothing, cancel=None):
         if src_name == tgt:                            # same language: just tidy it up
             texts = [clean_text(t) for _, _, t in segs]
         else:
-            t = o["translator"]
-            log(f"translating {len(segs)} lines to {tgt} ({t.get('provider')})")
+            t = dict(o["translator"])
+            t["model"], warn = models.fit("translator", t.get("provider", "google"), t.get("model"))
+            if warn:
+                log(warn)
+            log(f"translating {len(segs)} lines to {tgt} ({t.get('provider')}{', ' + t['model'] if t.get('model') else ''})")
             texts = translate.translate_lines(
                 [x for _, _, x in segs], src_name, tgt,
                 translate_code(src_name) if src_name in LANGS else "auto", tgt_code,

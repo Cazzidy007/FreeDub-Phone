@@ -32,7 +32,7 @@ That's it. **Step ②** is optional: better translation with a free key, names t
 | Step | Free default (no key) | Optional upgrades (your own key) |
 |---|---|---|
 | Speech to text | Whisper, running on Colab's free GPU | Groq (free key), ElevenLabs, Deepgram, OpenAI, any OpenAI-compatible API |
-| Translation | Google Translate | **Gemini (free key, best)**, Groq (free key), DeepSeek, OpenAI, OpenRouter, DeepL, any OpenAI-compatible API, a local Ollama |
+| Translation | Google Translate | **Gemini (free key, best)**, Groq (free key), OpenRouter (free models), DeepSeek, OpenAI, DeepL, any OpenAI-compatible API, a local Ollama |
 | Voice | Microsoft Edge voices, 25+ languages | Google Chirp 3 HD, ElevenLabs, OpenAI, any OpenAI-compatible API |
 | Background | Original voices removed, music and sound effects kept (Demucs) | |
 | Video | Subtitles burned in, optional 720p, optional speed-up | |
@@ -48,6 +48,8 @@ That's it. **Step ②** is optional: better translation with a free key, names t
 
 - **Gemini** (much more natural translation, follows your names, family-friendly mode): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
 - **Groq** (very fast speech to text and translation): [console.groq.com/keys](https://console.groq.com/keys)
+
+Step ② also has a **model** box for speech to text and for translation. Leave it on **auto** for the best free default, or pick or type another (for example `whisper-large-v3-turbo` on Groq, or a model ending in `:free` on OpenRouter). If you pick a model that belongs to a different service, FreeDub says so and uses the default.
 
 In Colab, put keys in **🔑 Secrets** in the left bar (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `GOOGLE_API_KEY`, `DEEPL_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`) instead of typing them into the form. Keys typed into the form are saved inside your copy of the notebook.
 

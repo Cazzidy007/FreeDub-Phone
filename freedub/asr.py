@@ -224,6 +224,7 @@ def openai_compatible(audio, lang=None, model=None, key=None, base_url=None, log
 
 
 def groq(audio, lang=None, model=None, key=None, **kw):
+    kw.pop("base_url", None)
     return openai_compatible(audio, lang, model or "whisper-large-v3", key,
                              "https://api.groq.com/openai/v1", service="Groq", **kw)
 
@@ -232,7 +233,7 @@ def elevenlabs(audio, lang=None, model=None, key=None, log=log_nothing, **_):
     import requests
     if not key:
         raise Fatal("ElevenLabs needs an API key.")
-    data = {"model_id": model or "scribe_v1", "timestamps_granularity": "word",
+    data = {"model_id": model or "scribe_v2", "timestamps_granularity": "word",
             "tag_audio_events": "false", "diarize": "false"}
     if lang:
         data["language_code"] = lang
@@ -250,15 +251,22 @@ def deepgram(audio, lang=None, model=None, key=None, log=log_nothing, **_):
     import requests
     if not key:
         raise Fatal("Deepgram needs an API key.")
-    params = {"model": model or "nova-2", "smart_format": "true", "punctuate": "true"}
-    if lang:
-        params["language"] = lang
-    else:
-        params["detect_language"] = "true"
-    with open(audio, "rb") as f:
-        r = requests.post("https://api.deepgram.com/v1/listen", params=params,
-                          headers={"Authorization": f"Token {key}", "Content-Type": "audio/mpeg"},
-                          data=f, timeout=3600)
+
+    def call(name):
+        params = {"model": name, "smart_format": "true", "punctuate": "true"}
+        if lang:
+            params["language"] = lang
+        else:
+            params["detect_language"] = "true"
+        with open(audio, "rb") as f:
+            return requests.post("https://api.deepgram.com/v1/listen", params=params,
+                                 headers={"Authorization": f"Token {key}", "Content-Type": "audio/mpeg"},
+                                 data=f, timeout=3600)
+
+    r = call(model or "nova-3")
+    if r.status_code == 400 and not model:             # nova-3 doesn't cover every language yet
+        log("nova-3 can't do this language, using nova-2")
+        r = call("nova-2")
     if r.status_code != 200:
         http_error("Deepgram", r)
     ch = r.json()["results"]["channels"][0]

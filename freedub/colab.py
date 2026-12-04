@@ -7,6 +7,8 @@ import html
 import os
 import shutil
 import subprocess
+import sys
+import threading
 import time
 import zipfile
 
@@ -16,8 +18,8 @@ from .util import CJK, Fatal, find_ffmpeg, parse_srt
 
 # --------------------------------------------------------------- choices (same words as the PC app)
 MAKE = {"Dubbed video": "dub", "Subtitles only": "subs", "Just .srt": "srt"}
-ENGINES = {"Free (Edge)": "edge", "Google": "google", "ElevenLabs": "elevenlabs", "OpenAI": "openai",
-           "Custom": "custom"}
+ENGINES = {"Free (Edge)": "edge", "Free (Colab)": "colab", "Google": "google", "ElevenLabs": "elevenlabs",
+           "OpenAI": "openai", "Custom": "custom"}
 FIT = {"Slow the video": "slow", "Speed up voice": "speed"}
 BG = {"Keep music": "music", "Original, quiet": "original", "Voice only": "none"}
 ASR = {"Whisper here (free, no key)": "whisper", "Groq (free key)": "groq", "ElevenLabs Scribe": "elevenlabs",
@@ -27,7 +29,8 @@ TRANSLATORS = {"Google Translate (free, no key)": "google", "Gemini (free key, b
                "OpenAI": "openai", "DeepL": "deepl", "Custom or Ollama": "custom"}
 NICE = {"whisper": "Whisper", "groq": "Groq", "elevenlabs": "ElevenLabs", "deepgram": "Deepgram",
         "openai": "OpenAI", "custom": "Custom", "google": "Google", "gemini": "Gemini",
-        "openrouter": "OpenRouter", "deepseek": "DeepSeek", "deepl": "DeepL", "edge": "Free (Edge)"}
+        "openrouter": "OpenRouter", "deepseek": "DeepSeek", "deepl": "DeepL", "edge": "Free (Edge)",
+        "colab": "Free (Colab)"}
 SECRETS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY",
            "elevenlabs": "ELEVENLABS_API_KEY", "deepgram": "DEEPGRAM_API_KEY", "google": "GOOGLE_API_KEY",
            "deepl": "DEEPL_API_KEY", "deepseek": "DEEPSEEK_API_KEY", "openrouter": "OPENROUTER_API_KEY",
@@ -208,6 +211,9 @@ def resolve_voice(engine, lang, gender, typed):
 def voice_settings(engine_label, gender, voice, speed, lang, svc):
     eng = ENGINES[engine_label]
     keys = svc.get("voice_keys", {})
+    if eng == "colab":
+        return {"provider": "colab", "gender": gender, "name": colab_voice_id(lang, gender, voice),
+                "rate": f"{int(speed):+d}%", "key": "", "model": "", "base_url": ""}
     v = {"provider": eng, "gender": gender, "name": resolve_voice(eng, lang, gender, voice),
          "rate": f"{int(speed):+d}%", "key": key_for(eng, keys.get(eng, "")) if eng != "edge" else "",
          "model": svc.get("voice_model", "") if eng in ("elevenlabs", "openai", "custom") else "",
@@ -231,9 +237,8 @@ def hear(v, lang):
         except Exception:                                  # noqa: BLE001
             pass
     name = v["name"]
-    if v["provider"] == "edge":
-        name = tts.resolve_edge_voice(name or LANGS[lang][3 if v["gender"] == "Male" else 4], LANGS[lang][2],
-                                      v["gender"])
+    if v["provider"] == "colab":
+        name = setup_colab_voice(name)
     ext = ".wav" if v["provider"] == "google" else ".mp3"
     path = os.path.join(tempfile.gettempdir(), f"freedub_hear_{int(time.time())}{ext}")
     tts.PROVIDERS[v["provider"]](text, name, v["rate"], path, key=v.get("key"), model=v.get("model"),
@@ -241,10 +246,16 @@ def hear(v, lang):
     return path, name
 
 
+def notice(msg, cls="fd-warn"):
+    if _display(header(f'<div class="fd-row {cls}" style="margin-top:8px">{_e(msg)}</div>')) is None:
+        print(msg)
+
+
 def show_voices(v, lang, used):
-    rows = voice_choices(v["provider"], lang, v["gender"])
+    rows = (colab_choices(lang, v["gender"]) if v["provider"] == "colab"
+            else voice_choices(v["provider"], lang, v["gender"]))
     body = (f'<div class="fd-sec">Hear it · {_e(lang)} · {_e(v["gender"])}</div>'
-            f'<div class="fd-row">Playing: <b>{_e(used or "automatic")}</b></div>')
+            f'<div class="fd-row">Playing: <b>{_e(colab_name(used) if v["provider"] == "colab" else used or "automatic")}</b></div>')
     if rows:
         body += ('<div class="fd-row fd-muted" style="margin-top:6px">Other voices: type the first word '
                  '(like <code>' + _e(rows[0][0].split(" (")[0]) + '</code>) in the <b>voice</b> box and run again.</div>'
@@ -262,6 +273,213 @@ def play(path):
         display(Audio(path, autoplay=True))
     except ImportError:
         print("sample saved:", path)
+
+
+# ------------------------------------------------------------------- free voices that run on Colab
+# Microsoft's free Edge voices sometimes refuse Google's shared computers. Kokoro (a small,
+# natural-sounding voice model, Apache-2.0) runs on Colab itself; Google Translate's voice
+# covers the other languages.
+KOKORO = {"English": ("am_michael", "af_heart"), "Spanish": ("em_alex", "ef_dora"),
+          "French": ("ff_siwis", "ff_siwis"), "Hindi": ("hm_omega", "hf_alpha"),
+          "Italian": ("im_nicola", "if_sara"), "Portuguese": ("pm_alex", "pf_dora"),
+          "Chinese": ("zm_yunjian", "zf_xiaobei")}
+KOKORO_MORE = {"English": ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "am_michael", "am_fenrir",
+                           "am_puck", "am_adam", "am_echo", "am_eric", "am_liam", "am_onyx", "bf_emma",
+                           "bf_isabella", "bm_george", "bm_fable", "bm_lewis", "bm_daniel"],
+               "Spanish": ["ef_dora", "em_alex", "em_santa"], "French": ["ff_siwis"],
+               "Hindi": ["hf_alpha", "hf_beta", "hm_omega", "hm_psi"], "Italian": ["if_sara", "im_nicola"],
+               "Portuguese": ["pf_dora", "pm_alex", "pm_santa"],
+               "Chinese": ["zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi",
+                           "zm_yunxia", "zm_yunyang"]}
+_KOKORO = {"model": None, "pipes": {}, "ok": None}
+_KLOCK = threading.Lock()
+
+
+def colab_voice_id(lang, gender, typed=""):
+    """'kokoro:am_michael' or 'gtts:id'."""
+    t = (typed or "").strip().lower()
+    if t.startswith(("kokoro:", "gtts:")):
+        return t
+    if lang in KOKORO and t and t not in ("automatic", "auto", "default"):
+        for vid in KOKORO_MORE.get(lang, []):
+            if t in (vid, vid.split("_", 1)[1]):
+                return "kokoro:" + vid
+    if lang in KOKORO:
+        return "kokoro:" + KOKORO[lang][0 if str(gender).lower().startswith("m") else 1]
+    return "gtts:" + LANGS[lang][1]
+
+
+def colab_name(vid):
+    if str(vid).startswith("kokoro:"):
+        return vid[7:].split("_", 1)[1].capitalize() + " (free Colab voice)"
+    return "Google's free voice"
+
+
+def colab_choices(lang, gender=None):
+    if lang not in KOKORO:
+        return [("Google voice (one voice for this language)", "gtts:" + LANGS[lang][1])]
+    g = (gender or "").lower()[:1]
+    out = []
+    for vid in KOKORO_MORE[lang]:
+        vg = "Male" if vid[1] == "m" else "Female"
+        if not g or vg[0].lower() == g:
+            accent = {"a": "US", "b": "UK"}.get(vid[0], "")
+            out.append((f"{vid.split('_', 1)[1].capitalize()} ({vg}{', ' + accent if accent else ''})", "kokoro:" + vid))
+    return out
+
+
+def _pip(*pkgs):
+    return subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], capture_output=True).returncode == 0
+
+
+def setup_colab_voice(vid, log=print):
+    """Install what this Colab voice needs, once. Returns the voice id actually usable."""
+    if vid.startswith("kokoro:"):
+        if _KOKORO["ok"] is None:
+            try:
+                import kokoro  # noqa: F401
+                _KOKORO["ok"] = True
+            except ImportError:
+                if os.environ.get("FREEDUB_SKIP_INSTALL"):
+                    _KOKORO["ok"] = False
+                else:
+                    log("installing the free Colab voice (once, about a minute)...")
+                    extra = ["misaki[zh]"] if vid[7] == "z" else []
+                    _KOKORO["ok"] = _pip("kokoro>=0.9.4", "soundfile", *extra)
+                    if _KOKORO["ok"]:
+                        try:
+                            import importlib
+                            importlib.invalidate_caches()
+                            import kokoro  # noqa: F401,F811
+                        except Exception:                  # noqa: BLE001
+                            _KOKORO["ok"] = False
+        if _KOKORO["ok"]:
+            return vid
+        lang_code = {"a": "en", "b": "en", "e": "es", "f": "fr", "h": "hi", "i": "it", "p": "pt", "z": "zh-CN"}
+        vid = "gtts:" + lang_code.get(vid[7], "en")
+    try:
+        import gtts  # noqa: F401
+    except ImportError:
+        if not os.environ.get("FREEDUB_SKIP_INSTALL"):
+            _pip("gTTS")
+    return vid
+
+
+def _kokoro_wav(text, vid, speed, wav):
+    import numpy as np
+    import soundfile as sf
+    import torch
+    from kokoro import KModel, KPipeline
+    lc = vid[0]
+    with _KLOCK:
+        if _KOKORO["model"] is None:
+            dev = "cuda" if torch.cuda.is_available() else "cpu"
+            _KOKORO["model"] = KModel(repo_id="hexgrad/Kokoro-82M").to(dev).eval()
+        pipe = _KOKORO["pipes"].get(lc)
+        if pipe is None:
+            pipe = _KOKORO["pipes"][lc] = KPipeline(lang_code=lc, repo_id="hexgrad/Kokoro-82M", model=_KOKORO["model"])
+        parts = [r.audio for r in pipe(text, voice=vid, speed=speed, split_pattern=None) if r.audio is not None]
+    if not parts:
+        raise RuntimeError("the Colab voice made no audio")
+    audio = np.concatenate([p.detach().cpu().numpy() if hasattr(p, "detach") else np.asarray(p) for p in parts])
+    sf.write(wav, audio, 24000)
+
+
+def colab_voice(text, voice, rate, path, **_):
+    """Voice provider 'colab': Kokoro on Colab, or Google Translate's voice."""
+    ff = find_ffmpeg() or "ffmpeg"
+    speed = tts._factor(rate)
+    vid = setup_colab_voice(voice or "gtts:en", log=lambda *_: None)
+    tmp = path + (".wav" if vid.startswith("kokoro:") else ".g.mp3")
+    try:
+        if vid.startswith("kokoro:"):
+            _kokoro_wav(text, vid[7:], speed, tmp)
+            af = []
+        else:
+            from gtts import gTTS
+            gTTS(text=text, lang=vid[5:]).save(tmp)
+            af = ["-filter:a", f"atempo={speed:.3f}"] if abs(speed - 1) > 0.01 else []
+        r = subprocess.run([ff, "-v", "error", "-y", "-i", tmp, *af, "-ar", "24000", "-ac", "1",
+                            "-c:a", "libmp3lame", "-q:a", "3", path], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr[-200:])
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+tts.PROVIDERS["colab"] = colab_voice
+
+# On Colab, stop waiting on Edge after a few straight refusals (the PC keeps its patient retries),
+# so the job can switch to the Colab voice in seconds instead of minutes.
+_EDGE_RAW = {"fn": tts.edge}
+_EDGE_FAILS = [0]
+
+
+def _edge_guarded(text, voice, rate, path, **kw):
+    try:
+        _EDGE_RAW["fn"](text, voice, rate, path, **kw)
+        _EDGE_FAILS[0] = 0
+    except Exception as e:                                 # noqa: BLE001
+        if edge_failed(f"{type(e).__name__}: {e}"):
+            _EDGE_FAILS[0] += 1
+            if _EDGE_FAILS[0] >= 4:
+                raise Fatal(f"Edge voices aren't answering (no audio came back: {type(e).__name__})") from None
+        raise
+
+
+tts.PROVIDERS["edge"] = _edge_guarded
+
+
+def _edge_says(name):
+    """Does Microsoft answer this Edge voice from here? A two-second test."""
+    import tempfile
+    p = os.path.join(tempfile.gettempdir(), f"freedub_probe_{int(time.time() * 1000)}.mp3")
+    try:
+        _EDGE_RAW["fn"]("Hello.", name, "+0%", p)
+        return os.path.isfile(p) and os.path.getsize(p) > 0
+    except Exception:                                      # noqa: BLE001
+        return False
+    finally:
+        if os.path.exists(p):
+            os.remove(p)
+
+
+def to_colab_voice(v, lang):
+    _EDGE_FAILS[0] = 0
+    c = dict(v, provider="colab", key="", model="", base_url="")
+    c["name"] = setup_colab_voice(colab_voice_id(lang, v.get("gender", "Male")))
+    return c
+
+
+def ready_voice(v, lang, say=None):
+    """Check the voice works from Google's computers before a long job. Edge voices that don't
+    answer are swapped for another Edge voice, then for the free Colab voice. Returns the voice."""
+    say = say or (lambda msg: print(msg))
+    if v["provider"] == "colab":
+        v = dict(v, name=setup_colab_voice(v["name"], log=say))
+        return v
+    if v["provider"] != "edge":
+        return v
+    first = v["name"] or LANGS[lang][3 if v["gender"] == "Male" else 4]
+    tries = [first] + [vid for _, vid in voice_choices("edge", lang, v["gender"])
+                       if vid != first and "Multilingual" not in vid][:2]
+    for i, name in enumerate(tries):
+        if _edge_says(name):
+            if i:
+                say(f"The Edge voice {first} isn't answering right now, so {name} is used instead.")
+            return dict(v, name=name)
+    c = to_colab_voice(v, lang)
+    say("Microsoft's free Edge voices aren't answering Google's computers right now (they sometimes block "
+        f"shared cloud computers). Using {colab_name(c['name'])} instead. "
+        "Edge voices work fine in FreeDub for PC.")
+    return c
+
+
+def edge_failed(err):
+    t = str(err)
+    return any(k in t for k in ("ConnectionClosedBeforeAudio", "NoAudioReceived", "no audio came back",
+                                "WebSocketError", "IncompleteAudio"))
 
 
 # ------------------------------------------------------------------- fonts
@@ -480,13 +698,22 @@ def run(rows, opts, chips, review=False):
             o["source_srt"] = r["source_srt"]
         if review and o["make"] != "srt":
             o["review"] = review_fn(os.path.basename(r["video"]))
+        o["workers"] = {"edge": 2, "colab": 1}.get(o["voice"].get("provider"), 4)
         card.start()
         card.set("Starting", 0.0)
 
         def log(msg, progress=None, card=card):
             card.set(msg, progress)
         try:
-            res = dub(r["video"], o, log)
+            try:
+                res = dub(r["video"], o, log)
+            except Exception as e:                         # noqa: BLE001
+                if o["voice"].get("provider") != "edge" or not edge_failed(e):
+                    raise
+                card.set("Edge voices stopped answering. Switching to the free Colab voice...", kind="run")
+                o["voice"] = opts["voice"] = to_colab_voice(o["voice"], o["target_lang"])
+                o["workers"] = 1
+                res = dub(r["video"], o, log)          # what's done so far is reused
         except KeyboardInterrupt:
             card.set("Stopped. Run Step ③ again with the same video to continue where it stopped.", kind="fail")
             out.append((r, None))

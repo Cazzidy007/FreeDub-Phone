@@ -28,6 +28,7 @@ Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** i
 - **Your own subtitles:** pick a ready `.srt` with the same name as the video and FreeDub uses it.
 - **Check the translation first:** fix any line before the voice is made.
 - **Your logo** in the corner you choose, **family-friendly mode**, and **names** that always stay the same.
+- **Always a free voice:** if Microsoft's Edge voices don't answer from Colab, FreeDub switches to a free voice that runs on Colab itself (Kokoro, or Google's voice), so the job still finishes.
 
 **Good to know**
 
@@ -43,7 +44,7 @@ Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** i
 |---|---|---|
 | Speech to text | Whisper, running on Colab's free GPU | Groq (free key), ElevenLabs, Deepgram, OpenAI, any OpenAI-compatible API |
 | Translation | Google Translate | **Gemini (free key, best)**, Groq (free key), OpenRouter (free models), DeepSeek, OpenAI, DeepL, any OpenAI-compatible API, a local Ollama |
-| Voice | Microsoft Edge voices, 25+ languages | Google Chirp 3 HD, ElevenLabs, OpenAI, any OpenAI-compatible API |
+| Voice | Microsoft Edge voices, 25+ languages, with free Colab voices (Kokoro) as backup | Google Chirp 3 HD, ElevenLabs, OpenAI, any OpenAI-compatible API |
 | Background | Original voices removed, music and sound effects kept (Demucs) | |
 | Video | Subtitles burned in, optional 720p, optional speed-up | |
 

@@ -146,13 +146,14 @@ original_language = "Auto-detect" #@param ''' + LANG_SRC + '''
 new_language = "English" #@param ''' + LANG_TGT + '''
 
 #@markdown ### Voice
-voice_engine = "Free (Edge)" #@param ["Free (Edge)", "Google", "ElevenLabs", "OpenAI", "Custom"]
+voice_engine = "Free (Edge)" #@param ["Free (Edge)", "Free (Colab)", "Google", "ElevenLabs", "OpenAI", "Custom"]
 gender = "Male" #@param ["Male", "Female"]
 #@markdown *Automatic* picks a good voice for the language. Tick **hear it** to listen and see every voice.
 voice = "Automatic" #@param ["Automatic"] {allow-input: true}
 voice_speed = 0 #@param {type:"slider", min:-20, max:40, step:5}
 hear_it = False #@param {type:"boolean"}
 #@markdown 🔊 With **hear it** ticked, ▶ only plays the voice. Untick it to dub.
+#@markdown *Free (Colab)* runs on Google's computer itself. FreeDub switches to it by itself if Microsoft's Edge voices don't answer.
 
 #@markdown ### When the new voice runs long
 when_the_voice_runs_long = "Slow the video" #@param ["Slow the video", "Speed up voice"]
@@ -195,6 +196,8 @@ try:
     _voice = fd.voice_settings(voice_engine, gender, voice, voice_speed, new_language, _svc)
 except fd.Fatal as _e:
     raise SystemExit(f"❌ {_e}")
+if hear_it or make == "Dubbed video":
+    _voice = fd.ready_voice(_voice, new_language, say=fd.notice)
 if hear_it:
     _path, _used = fd.hear(_voice, new_language)
     fd.show_voices(_voice, new_language, _used)

@@ -137,7 +137,7 @@ All of these are in **Step ③**, in the same order as the PC app.
 - **new_language** is the language you want: 25 languages including English, Spanish, Portuguese, Hindi, Indonesian, Arabic, French and Vietnamese.
 
 ### Voice
-- **voice_engine:** **Free (Edge)** needs no key. **Google** (Chirp 3 HD), **ElevenLabs**, **OpenAI** and **Custom** need a key; see section 11.
+- **voice_engine:** **Free (Edge)** needs no key. **Free (Colab)** also needs no key and runs on Google's computer itself. **Google** (Chirp 3 HD), **ElevenLabs**, **OpenAI** and **Custom** need a key; see section 11.
 - **gender:** Male or Female.
 - **voice:** **Automatic** picks a good voice for the language. To choose one, tick **hear_it** and tap ▶: you hear the voice and see every voice for your language. Type the first word of the one you want (like `Brian`) in the voice box, tap ▶ again to hear it, and untick **hear_it** when you're happy.
 - **voice_speed:** makes the voice read faster or slower. **0** is natural; **10** sounds snappier.
@@ -200,7 +200,8 @@ The results appear in **Google Drive → FreeDub**, and you can download them fr
 
 | Voice engine | Cost | How to set it up |
 |---|---|---|
-| **Free (Edge)** | Free | Nothing to do. |
+| **Free (Edge)** | Free | Nothing to do. Microsoft sometimes refuses Google's shared computers; when that happens FreeDub switches to Free (Colab) by itself and tells you. |
+| **Free (Colab)** | Free | Nothing to do. Natural Kokoro voices for English, Spanish, French, Hindi, Italian, Portuguese and Chinese (tick **hear_it** to see them all); Google's voice for other languages. The first time, it installs in about a minute. |
 | **Google Chirp 3 HD** (what I use) | 1 million characters free each month (roughly 20 long videos), then paid | See the steps below. |
 | **ElevenLabs** | Paid plans | Copy your API key at elevenlabs.io → Settings → API Keys. Add it as the secret `ELEVENLABS_API_KEY` (or paste it in Step ② → elevenlabs_voice_key). In Step ③ pick **ElevenLabs** and paste a voice ID from your ElevenLabs voice library into the voice box. |
 | **OpenAI** | Paid | Copy a key from platform.openai.com/api-keys. Add it as the secret `OPENAI_API_KEY` (or paste it in Step ② → openai_voice_key). |
@@ -249,6 +250,7 @@ Run **Step ④** to download the subtitles, or **Everything (.zip)** for all fil
 | No GPU / "GPU not available" | Google's free GPUs are busy. It still works, just slower. Try again later, or use a free Groq key so speech to text doesn't need the GPU. |
 | The upload stops halfway | Use Google Drive for big videos (section 10), or connect to Wi-Fi. |
 | The download didn't start | Run **Step ④**. On iPhone, Safari may ask whether to download: tap **Download**. |
+| "Edge voices aren't answering" | Microsoft is refusing Google's shared computers right now. FreeDub already switched to **Free (Colab)**, so just let it finish. To pick it yourself, choose **Free (Colab)** in voice_engine. Edge voices always work in FreeDub for PC. |
 | "needs a key" in red in Step ② | Add the key in 🔑 Secrets with **Notebook access** on, or paste it in the key box, then run Step ② again. |
 | "model not found" or "decommissioned" | The company retired that model. Set the model to **Automatic** in Step ② and run it again. |
 | "Check Step ②" on a card | The key is wrong or has a typo, or that service isn't turned on in your account (for Google voices, the Text-to-Speech API must be enabled). |

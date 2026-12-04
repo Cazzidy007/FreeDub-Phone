@@ -27,16 +27,43 @@ def _factor(rate):
         return 1.0
 
 
+def run_async(make):
+    """Run make() (a coroutine factory) to the end, even inside Jupyter or Colab, where an event
+    loop is already running and asyncio.run() refuses to start."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(make())
+    box = {}
+
+    def worker():
+        try:
+            box["r"] = asyncio.run(make())
+        except BaseException as e:                     # noqa: BLE001
+            box["e"] = e
+    t = threading.Thread(target=worker, daemon=True)
+    t.start()
+    t.join()
+    if "e" in box:
+        raise box["e"]
+    return box.get("r")
+
+
+_EDGE_TRIED = [0.0]
+
+
 def edge_voices():
-    """Live list of Edge voices (cached). Empty list if it can't be fetched."""
+    """Live list of Edge voices (cached). Empty list if it can't be fetched (tried again later)."""
     global _EDGE_VOICES
-    if _EDGE_VOICES is None:
+    import time
+    if _EDGE_VOICES is None and time.time() - _EDGE_TRIED[0] > 120:
+        _EDGE_TRIED[0] = time.time()
         try:
             import edge_tts
-            _EDGE_VOICES = asyncio.run(edge_tts.list_voices())
+            _EDGE_VOICES = run_async(edge_tts.list_voices) or None
         except Exception:                              # noqa: BLE001
-            _EDGE_VOICES = []
-    return _EDGE_VOICES
+            _EDGE_VOICES = None
+    return _EDGE_VOICES or []
 
 
 def resolve_edge_voice(voice, locales, gender="Male"):
@@ -62,7 +89,7 @@ def edge(text, voice, rate, path, **_):
     async def go():
         await edge_tts.Communicate(text, voice, rate=rate or "+0%").save(path)
 
-    asyncio.run(go())
+    run_async(go)
 
 
 def google_chirp(text, voice, rate, path, key=None, **_):

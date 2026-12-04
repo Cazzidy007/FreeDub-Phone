@@ -3,7 +3,8 @@ translated lines, in order.
 
 Providers:
   google      - free Google Translate, no key. Fine, sometimes stiff.
-  gemini      - Google Gemini, free key at aistudio.google.com. Natural, follows the glossary.
+  gemini      - Google Gemini, free key at aistudio.google.com/apikey. Natural, follows the glossary.
+                (default: the newest free Flash model, falling back to Flash-Lite)
   groq        - Groq's hosted Llama models, free key at console.groq.com.
   openai      - OpenAI (paid key).
   deepseek    - DeepSeek (cheap key).
@@ -122,11 +123,11 @@ def _json_list(text, n):
     return [str(x).strip() for x in arr]
 
 
-def gemini(prompt, key, model=None, **_):
+GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]   # free-tier models, best first
+
+
+def _gemini_call(prompt, key, model):
     import requests
-    if not key:
-        raise Fatal("Gemini needs a key (free at aistudio.google.com).")
-    model = model or "gemini-2.5-flash"
     cfg = {"temperature": 0.3, "responseMimeType": "application/json"}
     if model.startswith("gemini-2.5-flash"):
         cfg["thinkingConfig"] = {"thinkingBudget": 0}
@@ -136,7 +137,7 @@ def gemini(prompt, key, model=None, **_):
                             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                             "generationConfig": cfg})
     if r.status_code == 429:
-        raise RuntimeError("Gemini free limit reached for the moment")
+        raise RuntimeError(f"Gemini free limit reached for {model} for the moment")
     if r.status_code != 200:
         http_error("Gemini", r)
     c = (r.json().get("candidates") or [{}])[0]
@@ -144,6 +145,26 @@ def gemini(prompt, key, model=None, **_):
     if not parts:
         raise ValueError(f"Gemini gave no text (finish reason {c.get('finishReason')})")
     return parts[0].get("text", "")
+
+
+def gemini(prompt, key, model=None, **_):
+    """Uses the model you set, or the best free model that answers (Google retires models often)."""
+    if not key:
+        raise Fatal("Gemini needs a key (free at aistudio.google.com/apikey).")
+    if model:
+        return _gemini_call(prompt, key, model)
+    last = None
+    for m in GEMINI_MODELS:
+        try:
+            return _gemini_call(prompt, key, m)
+        except Fatal as e:
+            msg = str(e).lower()
+            if "api key" in msg or "permission" in msg or "403" in msg or "401" in msg:
+                raise                                  # a key problem: another model won't help
+            last = e                                   # model not found / retired: try the next
+        except RuntimeError as e:                      # this model's free limit is used up
+            last = e
+    raise RuntimeError(str(last))
 
 
 def chat(prompt, key, model=None, base_url=None, service="AI translator", **_):

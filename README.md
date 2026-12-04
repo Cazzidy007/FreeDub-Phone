@@ -1,12 +1,14 @@
-# FreeDub
+# FreeDub-Phone
 
 **Translate and dub any video for free, even if all you have is a phone.**
 
 FreeDub listens to a video, writes down what's said, translates it, reads it out in a new voice, keeps the background music, puts subtitles on, and gives you the finished video. It runs on Google Colab's free computers, so a cheap phone and a Google account are enough. No payment and no API keys needed.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Cazzidy007/FreeDub/blob/main/notebooks/FreeDub.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Cazzidy007/FreeDub-Phone/blob/main/notebooks/FreeDub.ipynb)
 
 I started making videos with nothing but a phone and a lot of hunger to create. This is the tool I wish I'd had back then. Free, open source, yours to use and change.
+
+Have a Windows PC? **[FreeDub for PC](https://github.com/Cazzidy007/FreeDub)** is the full app with a proper window, more settings and every video at once.
 
 ## Use it on your phone (3 taps)
 
@@ -54,8 +56,8 @@ In Colab, put keys in **🔑 Secrets** in the left bar (`GEMINI_API_KEY`, `GROQ_
 Needs Python 3.9+ and [ffmpeg](https://ffmpeg.org/download.html).
 
 ```bash
-git clone https://github.com/Cazzidy007/FreeDub
-cd FreeDub
+git clone https://github.com/Cazzidy007/FreeDub-Phone
+cd FreeDub-Phone
 pip install -r requirements.txt
 
 # Chinese video to English, all free

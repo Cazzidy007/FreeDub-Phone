@@ -3,7 +3,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from freedub.languages import SOURCE_LANGS, TARGET_LANGS
 
-REPO = "https://github.com/Cazzidy007/FreeDub"
+REPO = "https://github.com/Cazzidy007/FreeDub-Phone"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
